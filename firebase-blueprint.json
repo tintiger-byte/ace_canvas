@@ -1,0 +1,98 @@
+{
+  "entities": {
+    "Game": {
+      "title": "Game",
+      "description": "A game session created by a teacher",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string" },
+        "teacherName": { "type": "string" },
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "currentRound": { "type": "number" },
+        "totalRounds": { "type": "number" },
+        "joinCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teacherId", "status", "currentRound", "totalRounds", "joinCode"]
+    },
+    "Player": {
+      "title": "Player",
+      "description": "A student participating in a game",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name"]
+    },
+    "Round": {
+      "title": "Round",
+      "description": "A specific round in a game",
+      "type": "object",
+      "properties": {
+        "roundNumber": { "type": "number" },
+        "artworkUrl": { "type": "string" },
+        "artworkTitle": { "type": "string" },
+        "artworkArtist": { "type": "string" },
+        "status": { "type": "string", "enum": ["describing", "voting", "result"] },
+        "winningDescription": { "type": "string" },
+        "winningStudentName": { "type": "string" },
+        "generatedImageUrl": { "type": "string" },
+        "startTime": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roundNumber", "artworkUrl", "status"]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "A student's description of the artwork in a round",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "description": { "type": "string" },
+        "votes": { "type": "number" },
+        "aiFeedback": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "studentName", "description"]
+    },
+    "HallOfFame": {
+      "title": "Hall of Fame",
+      "description": "Outstanding artworks and descriptions",
+      "type": "object",
+      "properties": {
+        "artworkTitle": { "type": "string" },
+        "artworkArtist": { "type": "string" },
+        "artworkUrl": { "type": "string" },
+        "studentName": { "type": "string" },
+        "description": { "type": "string" },
+        "generatedImageUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["artworkTitle", "studentName", "description"]
+    }
+  },
+  "firestore": {
+    "/games/{gameId}": {
+      "schema": { "$ref": "Game" },
+      "description": "Main game document"
+    },
+    "/games/{gameId}/players/{playerId}": {
+      "schema": { "$ref": "Player" },
+      "description": "Players in the game"
+    },
+    "/games/{gameId}/rounds/{roundId}": {
+      "schema": { "$ref": "Round" },
+      "description": "Rounds in the game"
+    },
+    "/games/{gameId}/rounds/{roundId}/submissions/{submissionId}": {
+      "schema": { "$ref": "Submission" },
+      "description": "Submissions for a round"
+    },
+    "/hallOfFame/{id}": {
+      "schema": { "$ref": "HallOfFame" },
+      "description": "Hall of Fame entries"
+    }
+  }
+}

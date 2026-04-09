@@ -1,0 +1,130 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: games
+    // Document ID: gameId
+    // Fields:
+    //   - teacherId: string (required)
+    //   - teacherName: string (optional)
+    //   - status: string (required, enum: ['waiting', 'playing', 'finished'])
+    //   - currentRound: number (required)
+    //   - totalRounds: number (required)
+    //   - joinCode: string (required)
+    //   - createdAt: timestamp (optional)
+    //
+    // Collection: games/{gameId}/players
+    // Document ID: playerId
+    // Fields:
+    //   - uid: string (required)
+    //   - name: string (required)
+    //   - joinedAt: timestamp (optional)
+    //
+    // Collection: games/{gameId}/rounds
+    // Document ID: roundId
+    // Fields:
+    //   - roundNumber: number (required)
+    //   - artworkUrl: string (required)
+    //   - artworkTitle: string (optional)
+    //   - artworkArtist: string (optional)
+    //   - status: string (required, enum: ['describing', 'voting', 'result'])
+    //   - winningDescription: string (optional)
+    //   - winningStudentName: string (optional)
+    //   - generatedImageUrl: string (optional)
+    //   - startTime: timestamp (optional)
+    //
+    // Collection: games/{gameId}/rounds/{roundId}/submissions
+    // Document ID: submissionId
+    // Fields:
+    //   - studentId: string (required)
+    //   - studentName: string (required)
+    //   - description: string (required)
+    //   - votes: number (optional)
+    //   - aiFeedback: string (optional)
+    //   - createdAt: timestamp (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidGame(data) {
+      return data.teacherId is string &&
+             data.status in ['waiting', 'playing', 'finished'] &&
+             data.currentRound is number &&
+             data.totalRounds is number &&
+             data.joinCode is string;
+    }
+
+    function isValidPlayer(data) {
+      return data.uid is string &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 50;
+    }
+
+    function isValidRound(data) {
+      return data.roundNumber is number &&
+             data.artworkUrl is string &&
+             data.status in ['describing', 'voting', 'result'];
+    }
+
+    function isValidSubmission(data) {
+      return data.studentId is string &&
+             data.studentName is string &&
+             data.description is string && data.description.size() > 0 && data.description.size() < 2000;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isOwner(userId);
+    }
+
+    match /hallOfFame/{id} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+    }
+
+    match /games/{gameId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidGame(request.resource.data) && request.resource.data.teacherId == request.auth.uid;
+      allow update: if isAuthenticated() && isValidGame(request.resource.data) && (resource.data.teacherId == request.auth.uid || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'currentRound']));
+
+      match /players/{playerId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && isValidPlayer(request.resource.data) && request.resource.data.uid == request.auth.uid;
+        allow update, delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      }
+
+      match /rounds/{roundId} {
+        allow read: if isAuthenticated();
+        allow create, update, delete: if isAuthenticated() && get(/databases/$(database)/documents/games/$(gameId)).data.teacherId == request.auth.uid && isValidRound(request.resource.data);
+
+        match /submissions/{submissionId} {
+          allow read: if isAuthenticated();
+          allow create: if isAuthenticated() && isValidSubmission(request.resource.data) && request.resource.data.studentId == request.auth.uid;
+          allow update: if isAuthenticated() && (
+            (resource.data.studentId == request.auth.uid && isValidSubmission(request.resource.data)) ||
+            (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes', 'aiFeedback']))
+          );
+          allow delete: if isAuthenticated() && resource.data.studentId == request.auth.uid;
+        }
+      }
+    }
+  }
+}
